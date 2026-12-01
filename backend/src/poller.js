@@ -28,10 +28,10 @@ export async function pollOnce() {
 
   const all = [];
   const errors = [];
-  for (const r of results) {
+  results.forEach((r, i) => {
     if (r.status === "fulfilled") all.push(...r.value);
-    else errors.push(String(r.reason?.message || r.reason));
-  }
+    else errors.push(FEEDS[i].name + " : " + String(r.reason?.message || r.reason));
+  });
 
   const added = upsertMany(all);
   if (added.length > 0) {
