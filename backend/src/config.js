@@ -7,8 +7,8 @@ export const FEEDS = [
     lang: "fr",
   },
   {
-    name: "Le Figaro",
-    url: "https://www.lefigaro.fr/rss/figaro_actualites.xml",
+    name: "BFM TV",
+    url: "https://www.bfmtv.com/rss/news-24-7/",
     lang: "fr",
   },
   {
