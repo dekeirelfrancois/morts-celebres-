@@ -38,7 +38,7 @@ export const FEEDS = [
   },
   {
     name: "The Guardian",
-    url: "https://www.theguardian.com/world/rss",
+    url: "https://www.theguardian.com/international/rss",
     lang: "en",
   },
 ];
