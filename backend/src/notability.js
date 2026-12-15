@@ -131,9 +131,8 @@ function sanitizeName(raw) {
   }
   const words = name.split(/\s+/).filter(Boolean);
   if (words.length === 0 || name.length < 4) return null;
-  // Un nom d'un seul mot (« Thaïs », « Jean », « Seine-Saint-Denis »)
-  // est trop ambigu : exige prénom + nom.
-  if (words.length < 2) return null;
+  // Les noms d'un seul mot (Raoni, Sting, Madonna…) sont acceptés :
+  // isNotableByName les traite en mode strict (personne moderne obligatoire).
   return name;
 }
 
@@ -141,7 +140,7 @@ function sanitizeName(raw) {
 const NON_PERSON_WIKI =
   /\([^)]*(film|roman|novel|série|série t|serie|tv|opera|album|song|single|chanson|personnage|character|ville|commune|île|island|planète|planet|émission|équipe|stade|œuvre|work|opéra|ballet|peinture)[^)]*\)/i;
 const NON_PERSON_EXTRACT =
-  /est un film|est une (série|émission|ville|commune|chanson|église|société|entreprise|épisode|œuvre)|est un (roman|album|personnage|lieu|opéra|ballet|film|île|planète|astre)|is a (film|tv series|novel|song|album|character|city|island)|is an (album|island)/i;
+  /est un film|est une (série|émission|ville|commune|chanson|église|société|entreprise|épisode|œuvre|région|rivière)|est un (roman|album|personnage|lieu|opéra|ballet|film|île|planète|astre|département|région|fleuve|rivière|quartier|canton|prénom|nom)|is a (film|tv series|novel|song|album|character|city|island|opera|department|region|commune|arrondissement|canton|province|district|river|prefecture)|is an (album|island|opera|arrondissement)/i;
 
 class RateLimited extends Error {}
 
@@ -193,7 +192,7 @@ function titleMatches(wikiTitle, candidate) {
 }
 
 // La page visée doit décrire UNE personne (pas une liste de porteurs du nom)
-async function isSinglePersonPage(wikiTitle, lang) {
+async function isSinglePersonPage(wikiTitle, lang, mononyme = false) {
   if (NON_PERSON_WIKI.test(wikiTitle)) return false;
   const parenthèse = /\([^)]*\)/.test(wikiTitle);
   // extracts + catégories : la catégorie cachée « Homonymie » fiabilise la
@@ -203,8 +202,14 @@ async function isSinglePersonPage(wikiTitle, lang) {
     "?action=query&prop=extracts%7Ccategories&cllimit=max&clshow=!hidden" +
     "&exintro&explaintext&redirects=1&format=json" +
     "&titles=" + encodeURIComponent(wikiTitle);
-  const res = await fetch(url, { headers: { "User-Agent": "Deathswatch/0.1" } });
-  if (!res.ok) return true; // non vérifiable : on accepte
+  let res = await fetch(url, { headers: { "User-Agent": "Deathswatch/0.1" } });
+  if (res.status === 429) {
+    // trop de requêtes : on attend puis on retente une fois
+    const retryAfter = Number(res.headers.get("retry-after")) * 1000 || 1500;
+    await new Promise((r) => setTimeout(r, retryAfter));
+    res = await fetch(url, { headers: { "User-Agent": "Deathswatch/0.1" } });
+  }
+  if (!res.ok) throw new Error("wiki http " + res.status); // en attente → réévalué au prochain cycle
   const json = await res.json();
   const pages = Object.values((json.query && json.query.pages) || {});
   const extract = (pages[0] && pages[0].extract) || "";
@@ -217,12 +222,23 @@ async function isSinglePersonPage(wikiTitle, lang) {
   const nonPerson =
     /est un nom de personne|nom de famille|nom porté par|page d'homonymie|peut désigner|répertorie|patronyme|list of people|may refer to|surname/i;
   if (nonPerson.test(extract) || NON_PERSON_EXTRACT.test(extract)) return false;
+  // Personnages de l'Antiquité ou dates pré-modernes : hors de portée
+  // des flux d'actualité (ex. « Thaïs », courtisane d'Alexandre le Grand).
+  if (/\bBCE\b|\b\d+(?:st|nd|rd|th)[- ]century (?:BC|BCE)\b|\bavant J(?:\.|-)/i.test(extract)) {
+    return false;
+  }
   // « X (acteur) » = page d'une personne précise (les parenthèses
-  // non-personne ont déjà été rejetées ci-dessus) ; sinon exiger une bio.
+  // non-personne ont déjà été rejetées ci-dessus).
   if (parenthèse) return true;
-  if (extract.length <= 40) return true; // insuffisant pour trancher : on accepte
-  // Au-delà de 40 caractères, l'extrait doit ressembler à une biographie
-  return !/film|roman|série|album|chanson/i.test(extract.slice(0, 120));
+  // Preuve POSITIVE que la page décrit une personne : naissance (« né »,
+  // « born »), âge, dates de vie ou profession reconnue. Sans cette preuve
+  // (départements, circonscriptions, œuvres, personnages antiques…),
+  // la page est écartée — jamais acceptée par défaut.
+  const personne =
+    /\bn[ée]e?\b|\bnaquit\b|\bborn\b|\b\d{1,3}\s*(ans|years old)\b|\b\d{3,4}\s*[–—-]\s*\d{2,4}\b/i;
+  const profession =
+    /(acteur|actrice|chanteur|chanteuse|comédien|comédienne|humoriste|musicien|musicienne|écrivain|romancier|poète|peintre|sculpteur|photographe|dessinateur|artiste|auteur|journaliste|politique|député|sénateur|ministre|président|avocat|magistrat|médecin|chirurgien|scientifique|physicien|chimiste|biologiste|mathématicien|historien|philosophe|professeur|ingénieur|architecte|cuisinier|gastronome|footballeur|rugbyman|cycliste|boxeur|judoka|nageur|athlète|sportif|sportive|personnalité|mannequin|producteur|réalisateur|scénariste|animateur|militaire|résistant|actor|actress|singer|musician|comedian|writer|author|novelist|poet|painter|sculptor|photographer|artist|journalist|politician|lawyer|judge|doctor|surgeon|scientist|physicist|chemist|biologist|mathematician|historian|philosopher|professor|engineer|architect|chef|footballer|cyclist|boxer|swimmer|athlete|model|producer|director|screenwriter|presenter|soldier|general|admiral|statesman|monarch)/i;
+  return personne.test(extract) || profession.test(extract);
 }
 
 /**
@@ -234,6 +250,9 @@ export async function isNotableByName(name, lang) {
   const key = lang + ":" + norm(name);
   if (cache.has(key)) return cache.get(key);
 
+  const mononyme =
+    norm(name).split(" ").filter(Boolean).length <= 1;
+
   let result;
   try {
     const quoted = '"' + name + '"';
@@ -243,7 +262,7 @@ export async function isNotableByName(name, lang) {
       const titles = await throttled(() => wikiSearch(wl, quoted));
       const hits = titles.filter((t) => titleMatches(t, name));
       for (const hit of hits) {
-        if (await isSinglePersonPage(hit, wl)) {
+        if (await isSinglePersonPage(hit, wl, mononyme)) {
           result = { notable: true, wikiTitle: hit };
           break;
         }
