@@ -87,8 +87,24 @@ app.post("/api/poll", async (_req, res) => {
 app.listen(PORT, () => {
   console.log(`Deathswatch backend listening on http://localhost:${PORT}`);
   startPolling();
+
+  // Anti-rejeu : après un redémarrage (mémoire vidée), les dépêches encore
+  // présentes dans les flux sont ré-ajoutées à la liste mais NE DOIVENT PAS
+  // être re-notifiées si elles datent de plus de 3 heures.
+  const PUSH_MAX_AGE_MS = 3 * 3600 * 1000;
+  // Une seule notification par personnalité, même si 6 journaux l'annoncent.
+  const pushedNames = new Set();
+
   onNewEntries((entries) => {
     for (const entry of entries) {
+      const age = Date.now() - new Date(entry.publishedAt).getTime();
+      if (age > PUSH_MAX_AGE_MS) {
+        console.log(`[push] ignoré (dépêche de ${Math.round(age / 3600000)} h) : ${entry.title?.slice(0, 60)}`);
+        continue;
+      }
+      const nameKey = (entry.deceased || entry.title || "").toLowerCase().trim();
+      if (pushedNames.has(nameKey)) continue;
+      pushedNames.add(nameKey);
       push
         .sendToAll(entry).then((r) => {
         if (r.sent || r.dropped) {
