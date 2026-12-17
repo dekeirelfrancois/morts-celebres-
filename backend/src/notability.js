@@ -60,7 +60,7 @@ export function extractDeceasedName(title, description = "") {
     /\bdécéd(?:é|e)e?\s+(?:ce\s|le\s|hier\s)?([^,\.»«:;!?]+)/i,
     /\bdeath of\s+((?:the\s+)?[^,\.»«:;!?]+)/i,
     /\bpassing of\s+((?:the\s+)?[^,\.»«:;!?]+)/i,
-    new RegExp(`(${NAME_CLASS}(?:\\s+(?:de|van|von|der|di|del)\\b)?(?:\\s+${NAME_CLASS}){0,3})\\s*[,:(]`, "u"),
+    new RegExp(`(${NAME_CLASS}(?:\\s+(?:de|van|von|der|di|del)\\b)?(?:\\s+${NAME_CLASS}){0,3})\\s*[,\\(]`, "u"),
   ];
 
   for (const h of hays) {
@@ -140,7 +140,7 @@ function sanitizeName(raw) {
 const NON_PERSON_WIKI =
   /\([^)]*(film|roman|novel|série|série t|serie|tv|opera|album|song|single|chanson|personnage|character|ville|commune|île|island|planète|planet|émission|équipe|stade|œuvre|work|opéra|ballet|peinture)[^)]*\)/i;
 const NON_PERSON_EXTRACT =
-  /est un film|est une (série|émission|ville|commune|chanson|église|société|entreprise|épisode|œuvre|région|rivière)|est un (roman|album|personnage|lieu|opéra|ballet|film|île|planète|astre|département|région|fleuve|rivière|quartier|canton|prénom|nom)|is a (film|tv series|novel|song|album|character|city|island|opera|department|region|commune|arrondissement|canton|province|district|river|prefecture)|is an (album|island|opera|arrondissement)/i;
+  /est un film|(?:est|sont) une (série|émission|ville|commune|chanson|église|société|entreprise|épisode|œuvre|région|rivière)|(?:est|sont) un (roman|album|personnage|lieu|opéra|ballet|film|île|planète|astre|département|région|fleuve|rivière|quartier|canton|prénom|nom)|is a (film|tv series|novel|song|album|character|city|island|opera|department|region|commune|arrondissement|canton|province|district|river|prefecture)|is an (album|island|opera|arrondissement)/i;
 
 class RateLimited extends Error {}
 

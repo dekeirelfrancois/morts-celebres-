@@ -43,7 +43,11 @@ export function scoreItem(title, description, lang) {
     return { match: false, score: 0, reason: "no-death-keyword" };
   }
 
-  const tNonHuman = NON_HUMAN_WORDS.some((w) => t.includes(w));
+  // frontières de mots : « humoriste », « toujours », « séjour » ne
+  // doivent PAS être pris pour l'animal « ours » (simple sous-chaîne sinon)
+  const tNonHuman = NON_HUMAN_WORDS.some((w) =>
+    new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(t)
+  );
   if (tNonHuman) {
     return { match: false, score: 0, reason: "non-human-subject" };
   }
