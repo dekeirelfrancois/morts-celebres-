@@ -142,7 +142,7 @@
       return outputArray;
     }
 
-    function setPushState(state) {
+    function setPushState(state, msg) {
       var bar = document.getElementById("pushBar");
       var badge = document.getElementById("pushBadge");
       var btn = document.getElementById("pushBtn");
@@ -153,7 +153,10 @@
       } else {
         badge.style.display = "none";
         bar.style.display = "flex";
-        if (state === "need-pwa") {
+        if (msg) {
+          hint.textContent = msg;
+          btn.style.display = "none";
+        } else if (state === "need-pwa") {
           hint.textContent = "Notifications : ajoutez d'abord l'app à l'écran d'accueil";
           btn.style.display = "none";
         } else if (state === "unsupported") {
@@ -169,7 +172,10 @@
         var reg = await navigator.serviceWorker.register("/sw.js");
         var perm = Notification.permission;
         if (perm === "default") perm = await Notification.requestPermission();
-        if (perm !== "granted") return;
+        if (perm !== "granted") {
+          setPushState("error", "Notifications refusées : autorise-les dans Réglages iOS");
+          return;
+        }
 
         var keyRes = await fetch("/api/push-key", { cache: "no-store" });
         if (!keyRes.ok) return setPushState("server-off");
@@ -188,9 +194,13 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(sub),
         });
-        if (r.ok) setPushState("on");
+        if (r.ok) {
+          setPushState("on");
+        } else {
+          setPushState("error", "Enregistrement refusé par le serveur (HTTP " + r.status + ")");
+        }
       } catch (e) {
-        console.warn("push error", e);
+        setPushState("error", "Erreur de connexion : " + (e && e.message ? e.message : e));
       }
     }
 
