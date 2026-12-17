@@ -46,6 +46,25 @@ app.post("/api/test-push", async (_req, res) => {
   res.json(result);
 });
 
+// Variante GET protégée par un jeton dérivé (sha256 de "deathswatch-test" + clé VAPID
+// privée) : permet de déclencher un push de test depuis un simple lien, sans exposer
+// la clé VAPID elle-même dans les URL/logs.
+import { createHash } from "node:crypto";
+app.get("/api/test-push", async (req, res) => {
+  const expected = process.env.VAPID_PRIVATE_KEY
+    ? createHash("sha256").update("deathswatch-test" + process.env.VAPID_PRIVATE_KEY).digest("hex")
+    : null;
+  if (!expected || req.query.key !== expected) {
+    return res.status(403).json({ error: "clé invalide" });
+  }
+  const result = await push.sendTestMessage();
+  if (result.skipped) {
+    return res.status(503).json({ error: "push non configuré" });
+  }
+  console.log(`[push] test (GET): ${result.sent} envoyé(s), ${result.dropped} supprimé(s), abonnés: ${result.subscribers}`);
+  res.json(result);
+});
+
 app.get("/api/deaths", (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 50, 200);
   const minScore = Number(req.query.minScore) || 0;
