@@ -1,5 +1,7 @@
 import express from "express";
 import path from "node:path";
+import http from "node:http";
+import https from "node:https";
 import { fileURLToPath } from "node:url";
 import { PORT } from "./config.js";
 import { list, size } from "./store.js";
@@ -106,6 +108,23 @@ app.post("/api/poll", async (_req, res) => {
 app.listen(PORT, () => {
   console.log(`Deathswatch backend listening on http://localhost:${PORT}`);
   startPolling();
+
+  // Auto-réveil : le plan gratuit Render endort le service après 15 minutes
+  // sans visite, ce qui vide la mémoire (abonnements push perdus, notifications
+  // ratées). On se ping soi-même toutes les 5 minutes via l'URL publique pour
+  // rester éveillé en permanence. cron-job.org reste en secours.
+  const SELF_URL = process.env.RENDER_EXTERNAL_URL;
+  if (SELF_URL) {
+    setInterval(() => {
+      try {
+        const mod = SELF_URL.startsWith("https") ? https : http;
+        const req = mod.get(SELF_URL + "/health", (res) => res.resume());
+        req.on("error", () => {});
+        req.setTimeout(30000, () => req.destroy());
+      } catch {}
+    }, 5 * 60 * 1000);
+    console.log(`[keepalive] auto-ping toutes les 5 min vers ${SELF_URL}/health`);
+  }
 
   // Anti-rejeu : après un redémarrage (mémoire vidée), les dépêches encore
   // présentes dans les flux sont ré-ajoutées à la liste mais NE DOIVENT PAS
