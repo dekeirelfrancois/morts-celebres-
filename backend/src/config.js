@@ -107,6 +107,20 @@ export const STRONG_OBIT_KEYWORDS = [
   "est mort",
 ];
 
+// v9 : affaires de justice (procès, condamnations, verdict, homicide…) —
+// rejet DUR : même un article très « riche » en mots de décès ne doit jamais
+// passer (ex. procès des médecins de Maradona, mort en 2020).
+export const JUSTICE_PATTERNS = [
+  /condamnat/i,
+  /\bprocès\b/i,
+  /\bverdict\b/i,
+  /\bhomicide\b/i,
+  /\bprison\b/i,
+  /\bmeurtrières?\b/i,
+  /\bcour d'assises\b/i,
+  /\binculpat/i,
+];
+
 export const NEGATIVE_PATTERNS = [
   /procès/i,
   // v9 : affaires de justice autour d'un décès ancien (ex. procès des

@@ -3,6 +3,7 @@ import {
   PERSON_HINTS,
   STRONG_OBIT_KEYWORDS,
   NEGATIVE_PATTERNS,
+  JUSTICE_PATTERNS,
   NON_HUMAN_WORDS,
 } from "./config.js";
 import { extractDeceasedName, isNotableByName } from "./notability.js";
@@ -58,6 +59,11 @@ export function scoreItem(title, description, lang) {
     if (d.includes(hint)) personScore += 1;
   }
 
+  // v9 : affaire de justice (procès, condamnations…) → rejet dur, quel que
+  // soit le score. Ce ne sont jamais des annonces de décès.
+  if (JUSTICE_PATTERNS.some((re) => re.test(title) || re.test(description))) {
+    return { match: false, score: 0, reason: "justice-affair" };
+  }
   const negated = NEGATIVE_PATTERNS.some((re) => re.test(title) || re.test(description));
   const retro = /(ans|mois|jours|décennies)\s+après\s+(la\s+)?(mort|décès|disparition)/i.test(
     title + " " + description
