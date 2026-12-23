@@ -132,9 +132,19 @@ app.listen(PORT, () => {
   const PUSH_MAX_AGE_MS = 3 * 3600 * 1000;
   // Une seule notification par personnalité, même si 6 journaux l'annoncent.
   const pushedNames = new Set();
+  // v9 : le premier cycle de scrutation après un démarrage rejoue les dépêches
+  // déjà présentes dans les flux. Ce rejeu ne doit JAMAIS notifier (sinon
+  // doublons après chaque redéploiement). Les dépêches réellement nouvelles,
+  // vues à partir du 2e cycle, partent normalement.
+  const BOOT_QUIET_MS = 4 * 60 * 1000;
+  const bootAt = Date.now();
 
   onNewEntries((entries) => {
     for (const entry of entries) {
+      if (Date.now() - bootAt < BOOT_QUIET_MS) {
+        console.log(`[push] rejeu au démarrage, silencieux : ${entry.title?.slice(0, 60)}`);
+        continue;
+      }
       const age = Date.now() - new Date(entry.publishedAt).getTime();
       if (age > PUSH_MAX_AGE_MS) {
         console.log(`[push] ignoré (dépêche de ${Math.round(age / 3600000)} h) : ${entry.title?.slice(0, 60)}`);

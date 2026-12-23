@@ -109,6 +109,13 @@ export const STRONG_OBIT_KEYWORDS = [
 
 export const NEGATIVE_PATTERNS = [
   /procès/i,
+  // v9 : affaires de justice autour d'un décès ancien (ex. procès des
+  // médecins de Maradona, mort en 2020) — pas une annonce de décès.
+  /condamnat/i,
+  /\bhomicide\b/i,
+  /\bprison\b/i,
+  /\bverdict\b/i,
+  /\bmeurtrières?\b/i,
   /enquête sur la mort/i,
   /meurtre/i,
   /assassin/i,

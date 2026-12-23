@@ -141,6 +141,13 @@ const NON_PERSON_WIKI =
   /\([^)]*(film|roman|novel|série|série t|serie|tv|opera|album|song|single|chanson|personnage|character|ville|commune|île|island|planète|planet|émission|équipe|stade|œuvre|work|opéra|ballet|peinture)[^)]*\)/i;
 const NON_PERSON_EXTRACT =
   /est un film|(?:est|sont) une (série|émission|ville|commune|chanson|église|société|entreprise|épisode|œuvre|région|rivière)|(?:est|sont) un (roman|album|personnage|lieu|opéra|ballet|film|île|planète|astre|département|région|fleuve|rivière|quartier|canton|prénom|nom)|is a (film|tv series|novel|song|album|character|city|island|opera|department|region|commune|arrondissement|canton|province|district|river|prefecture)|is an (album|island|opera|arrondissement)/i;
+// v9 : lieux géographiques pris en défaut (« Ukraine », « Kiev », « Beyrouth »
+// étaient retenus comme défunts). Les intros de pages de lieux disent
+// « est la capitale », « est un pays », « is the capital »… et les intros de
+// films « is a 2019 Spanish biographical film » (adjectif entre « is a » et
+// « film »). Aucune biographie ne commence ainsi.
+const NON_PERSON_EXTRACT_2 =
+  /est la (?:capitale|plus grande ville|chef-lieu|ville)|est une (?:commune|municipalité|province|préfecture|agglomération|principauté)|est un (?:pays|état|État|village|continent|archipel|port)\b|is the capital|is the (?:largest|biggest|second largest|second biggest) city|is a (?:city|country|town|village|municipality|state|province|port|constituent country|sovereign state)\b|is a \d{4}\b[^.]{0,40}\b(?:film|documentary|television series|tv series)\b|is an (?:island|archipel)\b/i;
 
 class RateLimited extends Error {}
 
@@ -221,7 +228,23 @@ async function isSinglePersonPage(wikiTitle, lang, mononyme = false) {
   }
   const nonPerson =
     /est un nom de personne|nom de famille|nom porté par|page d'homonymie|peut désigner|répertorie|patronyme|list of people|may refer to|surname/i;
-  if (nonPerson.test(extract) || NON_PERSON_EXTRACT.test(extract)) return false;
+  if (
+    nonPerson.test(extract) ||
+    NON_PERSON_EXTRACT.test(extract) ||
+    NON_PERSON_EXTRACT_2.test(extract)
+  ) {
+    return false;
+  }
+  // v9 : pages de LIEUX repérées par leurs catégories (« Ukraine », « Kiev »,
+  // « Beyrouth »…). Une page de lieu n'a jamais de catégorie biographique
+  // (naissance/décès) ; une page de personne en a presque toujours une. On ne
+  // rejette que si les catégories évoquent la géographie SANS aucune catégorie
+  // de biographie.
+  const bioCat = /(naissance|décès|\bbirths?\b|\bdeaths?\b)/i;
+  const hasBioCat = categories.some((c) => bioCat.test(c));
+  const placeCat =
+    /\b(capitales?|chef[- ]lieu|villes?|communes?|municipalités?|villages?|départements?|provinces?|cantons?|arrondissements?|quartiers?|districts?|subdivisions?|fleuves?|rivières?|archipels?|gares?|aéroports?|stades?|cities|towns|countries|municipalities|rivers|islands|mountains)\b/i;
+  if (!hasBioCat && categories.some((c) => placeCat.test(c))) return false;
   // Personnages de l'Antiquité ou dates pré-modernes : hors de portée
   // des flux d'actualité (ex. « Thaïs », courtisane d'Alexandre le Grand).
   if (/\bBCE\b|\b\d+(?:st|nd|rd|th)[- ]century (?:BC|BCE)\b|\bavant J(?:\.|-)/i.test(extract)) {
